@@ -12,7 +12,6 @@ interface ProjectsState {
 export function useProjects(): ProjectsState {
   const client = useAppStore((s) => s.client);
   const pushToast = useAppStore((s) => s.pushToast);
-  const setToken = useAppStore((s) => s.setToken);
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(false);
@@ -29,15 +28,13 @@ export function useProjects(): ProjectsState {
     for (let page = 0; page < 25; page++) {
       const result = await client.listProjects({ cursor, limit: 100 });
       if (!result.ok) {
-        if (result.error.status === 401) {
-          setToken(null);
-          await window.electronAPI.clearToken();
-        }
-        setError(result.error.message);
-        setLoading(false);
+        // 401 is handled centrally by the API client (it clears the token and
+        // bounces back to login). We only surface non-auth errors here.
         if (result.error.status !== 401) {
           pushToast({ kind: 'error', text: result.error.message });
         }
+        setError(result.error.message);
+        setLoading(false);
         return;
       }
       collected.push(...result.data.items);
@@ -47,7 +44,7 @@ export function useProjects(): ProjectsState {
 
     setProjects(collected);
     setLoading(false);
-  }, [client, pushToast, setToken]);
+  }, [client, pushToast]);
 
   useEffect(() => {
     void reload();

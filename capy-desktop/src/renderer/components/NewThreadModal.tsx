@@ -29,7 +29,9 @@ export function NewThreadModal({
     void client.listModels().then((result) => {
       if (cancelled) return;
       if (!result.ok) {
-        pushToast({ kind: 'error', text: result.error.message });
+        if (result.error.status !== 401) {
+          pushToast({ kind: 'error', text: result.error.message });
+        }
         return;
       }
       setModels(result.data.models);
@@ -64,7 +66,9 @@ export function NewThreadModal({
     });
     setSubmitting(false);
     if (!result.ok) {
-      pushToast({ kind: 'error', text: result.error.message });
+      if (result.error.status !== 401) {
+        pushToast({ kind: 'error', text: result.error.message });
+      }
       return;
     }
     pushToast({ kind: 'success', text: 'Thread started.' });

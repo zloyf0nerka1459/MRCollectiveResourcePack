@@ -15,20 +15,34 @@ export default function App(): JSX.Element {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [stored, hasEncryption] = await Promise.all([
-        window.electronAPI.loadToken(),
-        window.electronAPI.isEncryptionAvailable(),
-      ]);
-      if (cancelled) return;
-      if (stored) setToken(stored);
-      if (!hasEncryption) {
+      try {
+        const [stored, hasEncryption] = await Promise.all([
+          window.electronAPI.loadToken(),
+          window.electronAPI.isEncryptionAvailable(),
+        ]);
+        if (cancelled) return;
+        if (stored) setToken(stored);
+        if (!hasEncryption) {
+          pushToast({
+            kind: 'info',
+            text:
+              'OS encryption unavailable on this device — token is stored in plain text.',
+          });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        // If the IPC bridge rejects we surface the failure rather than wedging
+        // the app on the loading splash. The login screen will still render in
+        // `finally` below so the user has a recovery path.
         pushToast({
-          kind: 'info',
-          text:
-            'OS encryption unavailable on this device — token is stored in plain text.',
+          kind: 'error',
+          text: `Failed to load stored token: ${
+            (err as Error)?.message || 'unknown error'
+          }`,
         });
+      } finally {
+        if (!cancelled) setBootstrapped(true);
       }
-      setBootstrapped(true);
     })();
     return () => {
       cancelled = true;

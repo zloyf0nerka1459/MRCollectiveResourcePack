@@ -14,6 +14,15 @@ import type {
 
 const API_BASE = 'https://capy.ai/api';
 
+export interface CapyApiClientOptions {
+  /**
+   * Invoked at most once per client instance the first time any request comes
+   * back with `401 Unauthorized`. The store wires this to clear the persisted
+   * token and reset auth state so the app falls back to the login screen.
+   */
+  onUnauthorized?: () => void;
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST';
   query?: Record<string, string | number | undefined>;
@@ -47,7 +56,12 @@ async function parseError(response: Response): Promise<ApiError> {
 }
 
 export class CapyApiClient {
-  constructor(private readonly token: string) {}
+  private unauthorizedFired = false;
+
+  constructor(
+    private readonly token: string,
+    private readonly clientOptions: CapyApiClientOptions = {},
+  ) {}
 
   private async request<T>(
     path: string,
@@ -88,7 +102,16 @@ export class CapyApiClient {
     }
 
     if (!response.ok) {
-      return { ok: false, error: await parseError(response) };
+      const error = await parseError(response);
+      if (error.status === 401 && !this.unauthorizedFired) {
+        this.unauthorizedFired = true;
+        try {
+          this.clientOptions.onUnauthorized?.();
+        } catch {
+          /* never let the auth-cleanup hook break the request flow */
+        }
+      }
+      return { ok: false, error };
     }
 
     // 204 No Content has no body.

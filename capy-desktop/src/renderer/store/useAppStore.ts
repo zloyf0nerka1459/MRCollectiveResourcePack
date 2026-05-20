@@ -60,7 +60,17 @@ export const useAppStore = create<AppState>((set) => ({
   setToken(token) {
     set({
       token,
-      client: token ? new CapyApiClient(token) : null,
+      client: token
+        ? new CapyApiClient(token, {
+            onUnauthorized: () => {
+              // Centralized auth eviction: any hook that gets a 401 funnels
+              // through here exactly once per client instance, so we don't
+              // need to duplicate this logic in every call-site.
+              void window.electronAPI.clearToken();
+              useAppStore.getState().setToken(null);
+            },
+          })
+        : null,
       // Clear thread selection on auth change; project selection is restored.
       activeThreadId: null,
     });

@@ -16,7 +16,6 @@ const PAGE_SIZE = 20;
 export function useThreads(projectId: string | null): ThreadsState {
   const client = useAppStore((s) => s.client);
   const pushToast = useAppStore((s) => s.pushToast);
-  const setToken = useAppStore((s) => s.setToken);
 
   const [threads, setThreads] = useState<Thread[]>([]);
   const [loading, setLoading] = useState(false);
@@ -42,10 +41,9 @@ export function useThreads(projectId: string | null): ThreadsState {
     if (myToken !== fetchTokenRef.current) return;
 
     if (!result.ok) {
-      if (result.error.status === 401) {
-        setToken(null);
-        await window.electronAPI.clearToken();
-      } else {
+      // 401 handled centrally by the client; suppress its toast so the
+      // imminent redirect to login isn't accompanied by a spurious error.
+      if (result.error.status !== 401) {
         pushToast({ kind: 'error', text: result.error.message });
       }
       setError(result.error.message);
@@ -57,7 +55,7 @@ export function useThreads(projectId: string | null): ThreadsState {
     setNextCursor(result.data.nextCursor);
     setHasMore(result.data.hasMore);
     setLoading(false);
-  }, [client, projectId, pushToast, setToken]);
+  }, [client, projectId, pushToast]);
 
   const loadMore = useCallback(async () => {
     if (!client || !projectId || !nextCursor || !hasMore) return;
@@ -69,7 +67,9 @@ export function useThreads(projectId: string | null): ThreadsState {
     });
     if (myToken !== fetchTokenRef.current) return;
     if (!result.ok) {
-      pushToast({ kind: 'error', text: result.error.message });
+      if (result.error.status !== 401) {
+        pushToast({ kind: 'error', text: result.error.message });
+      }
       return;
     }
     setThreads((existing) => {

@@ -19,7 +19,6 @@ const IDLE_INTERVAL = 20000;
 export function useMessages(threadId: string | null): MessagesState {
   const client = useAppStore((s) => s.client);
   const pushToast = useAppStore((s) => s.pushToast);
-  const setToken = useAppStore((s) => s.setToken);
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [thread, setThread] = useState<Thread | null>(null);
@@ -40,20 +39,16 @@ export function useMessages(threadId: string | null): MessagesState {
       if (signal?.aborted) return { thread: null };
 
       if (!threadResult.ok) {
-        if (threadResult.error.status === 401) {
-          setToken(null);
-          await window.electronAPI.clearToken();
-        } else {
+        // 401 is handled by the client's onUnauthorized hook; we only show
+        // toasts for actionable errors here.
+        if (threadResult.error.status !== 401) {
           pushToast({ kind: 'error', text: threadResult.error.message });
         }
         setError(threadResult.error.message);
         return { thread: null };
       }
       if (!messagesResult.ok) {
-        if (messagesResult.error.status === 401) {
-          setToken(null);
-          await window.electronAPI.clearToken();
-        } else {
+        if (messagesResult.error.status !== 401) {
           pushToast({ kind: 'error', text: messagesResult.error.message });
         }
         setError(messagesResult.error.message);
@@ -69,7 +64,7 @@ export function useMessages(threadId: string | null): MessagesState {
       setError(null);
       return { thread: threadResult.data };
     },
-    [client, threadId, pushToast, setToken],
+    [client, threadId, pushToast],
   );
 
   // Initial load on thread change.
@@ -142,10 +137,7 @@ export function useMessages(threadId: string | null): MessagesState {
       const result = await client.sendMessage(threadId, trimmed);
       setSending(false);
       if (!result.ok) {
-        if (result.error.status === 401) {
-          setToken(null);
-          await window.electronAPI.clearToken();
-        } else {
+        if (result.error.status !== 401) {
           pushToast({ kind: 'error', text: result.error.message });
         }
         return false;
@@ -153,14 +145,16 @@ export function useMessages(threadId: string | null): MessagesState {
       await fetchAll();
       return true;
     },
-    [client, threadId, fetchAll, pushToast, setToken],
+    [client, threadId, fetchAll, pushToast],
   );
 
   const stop = useCallback(async () => {
     if (!client || !threadId) return;
     const result = await client.stopThread(threadId);
     if (!result.ok) {
-      pushToast({ kind: 'error', text: result.error.message });
+      if (result.error.status !== 401) {
+        pushToast({ kind: 'error', text: result.error.message });
+      }
       return;
     }
     pushToast({ kind: 'info', text: 'Stop signal sent.' });
