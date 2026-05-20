@@ -29,7 +29,43 @@ Other scripts:
 
 - `npm run typecheck` — type-checks the renderer and the main/preload bundles
 - `npm run build` — produces a production build into `out/`
-- `npm run package` — builds and runs `electron-builder --dir` (unsigned, dev only)
+- `npm run package:dir` — builds an unpacked app under `dist/` (no installer; fastest)
+- `npm run package` — builds an installer for the **host OS** (Windows: NSIS + portable + zip · macOS: dmg + zip · Linux: AppImage + deb + tar.gz)
+- `npm run package:win` / `package:mac` / `package:linux` — cross-target a specific OS (cross-building macOS only works on macOS)
+
+## Building for your own machine
+
+A wrapper handles the full pipeline (deps → typecheck → build → package). Pick the script for your OS:
+
+**Linux / macOS:**
+
+```bash
+cd capy-desktop
+./build.sh            # build for host OS
+./build.sh dir        # quick unpacked, no installer
+./build.sh linux      # explicitly target Linux
+```
+
+**Windows (cmd):**
+
+```cmd
+cd capy-desktop
+build.bat             :: build for Windows
+build.bat dir         :: quick unpacked, no installer
+```
+
+Artifacts land in `capy-desktop/dist/`:
+
+- Windows: `Capy Desktop Setup *.exe` (NSIS installer), `Capy Desktop *.exe` (portable), `*-win.zip`
+- macOS: `Capy Desktop-*.dmg`, `Capy Desktop-*-mac.zip` (universal/per-arch)
+- Linux: `Capy Desktop-*.AppImage`, `*.deb`, `*.tar.gz`
+
+Requirements:
+
+- Node.js ≥ 18 and npm on `PATH`
+- Linux: building the `.deb` needs `dpkg` and `fakeroot` (`sudo apt install dpkg fakeroot`). AppImage works without extras.
+- Windows: no extra tooling required for NSIS + portable
+- macOS: builds are **unsigned** — Gatekeeper will warn. Either right-click → Open the first time, or sign with your own Apple Developer cert (set `CSC_LINK`/`CSC_KEY_PASSWORD`)
 
 ## Getting a token
 
